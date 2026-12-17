@@ -1,0 +1,43 @@
+package com.modododia.app
+
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import com.modododia.app.push.Notificacoes
+import com.modododia.app.widget.WidgetRefreshWorker
+
+class ModoDoDiaApp : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        Notificacoes.criarCanal(this)
+        WidgetRefreshWorker.agendar(this)
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var atividadesAbertas = 0
+
+            override fun onActivityStarted(activity: Activity) {
+                atividadesAbertas++
+                emPrimeiroPlano = true
+            }
+
+            override fun onActivityStopped(activity: Activity) {
+                atividadesAbertas = (atividadesAbertas - 1).coerceAtLeast(0)
+                if (atividadesAbertas == 0) emPrimeiroPlano = false
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+
+    companion object {
+        /** True quando alguma tela do app está visível para a pessoa. */
+        @Volatile
+        var emPrimeiroPlano: Boolean = false
+            private set
+    }
+}

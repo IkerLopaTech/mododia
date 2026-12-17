@@ -1,0 +1,101 @@
+# Built application artifacts
+/android/app/build/
+/android/app/debug/
+/android/app/release/
+/outputs/
+
+# Gradle
+/.gradle/
+/build/
+/*/build/
+/**/*.gradle
+/gradle.properties
+
+# Keystore files
+/*.jks
+/*.keystore
+
+# External native build folder generated in Android Studio 2.2 and later
+/native-objects/
+
+# ProGuard
+/*.pro
+
+# Eclipse
+/.metadata
+*.properties
+/.classpath
+/.project
+/.settings/
+*.launch
+*.tmp
+
+# IntelliJ IDEA
+/.idea/
+*.iws
+*.iml
+*.ipr
+
+# Android Studio
+/.gradle/
+/.idea/
+*.iml
+*.ipr
+*.iws
+Densities/
+Capturing/
+.editoroptions
+*.Android
+*.log
+
+# Ninja
+/build.ninja
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Backup files
+*~
+*.bak
+*.swp
+
+# Local configuration file (sdk path, etc)
+/local.properties
+
+# Firebase
+/firebase-debug.log
+*.properties
+
+# AndroidManifest.xml
+!AndroidManifest.xml
+
+# Log files
+*.log
+
+# Environment variables
+.env
+.env.local
+*.env.local
+
+# Kotlin
+*.kts
+
+# IntelliJ/REPL
+*.repl
+*.run
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Google Services (Firebase)
+/google-services.json
+# (ou mantenha google-services.json se for parte do projeto)
+
+# Keystore for signing releases
+*.keystore
