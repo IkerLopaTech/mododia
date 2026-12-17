@@ -1,1 +1,1 @@
-# mododia
+Projeto Modo do Dia
