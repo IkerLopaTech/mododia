@@ -169,7 +169,3 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 2. Crie uma branch para sua feature.
 3. Faça commit das alterações.
 4. Abra um pull request.
-
-## 📜 Licença
-
-MIT
