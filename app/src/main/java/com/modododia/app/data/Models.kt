@@ -56,3 +56,11 @@ data class SalvarTarefaParams(
     val minuto: Int = 0,
     val dataInicioMillis: Long
 )
+
+data class LocalizacaoFire(
+    val uid: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val timestamp: Long = 0L,
+    val compartilhando: Boolean = true
+)

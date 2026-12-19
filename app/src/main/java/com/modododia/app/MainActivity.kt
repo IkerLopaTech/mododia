@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.*
@@ -43,6 +44,7 @@ import com.modododia.app.ui.HomeScreen
 import com.modododia.app.ui.PlaceholderScreen
 import com.modododia.app.ui.SettingsScreen
 import com.modododia.app.ui.TarefasScreen
+import com.modododia.app.ui.TrackingScreen
 import com.modododia.app.ui.components.KawaiiHeartDivider
 import com.modododia.app.ui.components.PastelBadgePill
 import com.modododia.app.ui.components.PastelCard
@@ -60,7 +62,7 @@ enum class ModoTela { CARREGANDO, PAREAMENTO, APP }
 enum class Aba(val label: String, val icon: ImageVector) {
     HOJE("Hoje", Icons.Rounded.WbSunny),
     TAREFAS("Tarefas", Icons.AutoMirrored.Rounded.EventNote),
-    HISTORICO("Histórico", Icons.Rounded.AutoStories),
+    RASTREIO("Rastreio", Icons.Rounded.LocationOn),
     AJUSTES("Ajustes", Icons.Rounded.Settings)
 }
 
@@ -251,7 +253,7 @@ fun AppTela() {
                                 }
                             )
                             Aba.TAREFAS -> TarefasScreen(meuNome = nome)
-                            Aba.HISTORICO -> PlaceholderScreen("Histórico Diário")
+                            Aba.RASTREIO -> TrackingScreen(meuNome = nome)
                             Aba.AJUSTES -> SettingsScreen(
                                 meuNome = nome,
                                 onDesparear = {

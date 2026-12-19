@@ -2,14 +2,23 @@ package com.modododia.app
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.os.Bundle
 import com.modododia.app.push.Notificacoes
 import com.modododia.app.widget.WidgetRefreshWorker
+import org.osmdroid.config.Configuration
 
 class ModoDoDiaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Configuração do osmdroid (OpenStreetMap): User-Agent identifica o app no servidor de tiles
+        Configuration.getInstance().apply {
+            load(this@ModoDoDiaApp, getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+            userAgentValue = packageName
+        }
+
         Notificacoes.criarCanal(this)
         WidgetRefreshWorker.agendar(this)
 

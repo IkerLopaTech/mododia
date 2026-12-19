@@ -1,14 +1,16 @@
 # Built application artifacts
+/app/build/
 /android/app/build/
-/android/app/debug/
-/android/app/release/
+/app/debug/
+/app/release/
 /outputs/
 
 # Gradle
 /.gradle/
 /build/
 /*/build/
-/**/*.gradle
+!**/build.gradle
+!**/build.gradle.kts
 /gradle.properties
 
 # Keystore files
@@ -37,8 +39,7 @@
 *.ipr
 
 # Android Studio
-/.gradle/
-/.idea/
+.DC/
 *.iml
 *.ipr
 *.iws
@@ -70,10 +71,6 @@ Thumbs.db
 
 # Firebase
 /firebase-debug.log
-*.properties
-
-# AndroidManifest.xml
-!AndroidManifest.xml
 
 # Log files
 *.log
@@ -93,9 +90,24 @@ Thumbs.db
 # Jupyter Notebook
 .ipynb_checkpoints/
 
-# Google Services (Firebase)
-/google-services.json
-# (ou mantenha google-services.json se for parte do projeto)
-
 # Keystore for signing releases
 *.keystore
+
+# Android resource files (binary drawables that are rarely meaningful to diff)
+# Mantenha apenas os XMLs, remova PNGs se preferir - mas geralmente deixamos
+/app/src/main/res/drawable/**/*.9.png
+/app/src/main/res/drawable/*@2x.png
+/app/src/main/res/drawable/*@3x.png
+
+# Generated files
+**/buildConfig.java
+**/R.java
+**/BuildConfig.java
+
+# Linter / analysis
+*.lint.xml
+
+# Par ou arquivos temporários
+*.tmp
+*.temp
+*.swp
