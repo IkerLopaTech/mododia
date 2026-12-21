@@ -49,7 +49,9 @@ import com.google.maps.android.compose.rememberMarkerState
 import com.modododia.app.data.CasalRepository
 import com.modododia.app.data.LocalizacaoFire
 import com.modododia.app.data.LocalizacaoRepository
+import com.modododia.app.data.RastreioPrefs
 import com.modododia.app.service.LocationForegroundService
+import com.modododia.app.ui.components.PastelBadgePill
 import com.modododia.app.ui.components.PastelCard
 import com.modododia.app.ui.components.PastelPillButton
 import com.modododia.app.ui.theme.*
@@ -61,9 +63,6 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private const val PREFS_RASTREIO = "rastreio_prefs"
-private const val KEY_ATIVO = "rastreio_ativo"
 
 /**
  * Mapa do provedor Google mantido no código, mas inativo (exige chave/billing).
@@ -78,6 +77,7 @@ private fun OsmMapaLocalizacao(
     latitude: Double,
     longitude: Double,
     titulo: String,
+    recentralizarEm: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -128,8 +128,10 @@ private fun OsmMapaLocalizacao(
                 marker.position = posicao
                 marker.title = titulo
             }
-            if (mudouPosicao) {
+            val ultimoRecenter = map.tag as? Int ?: 0
+            if (mudouPosicao || recentralizarEm != ultimoRecenter) {
                 map.controller.animateTo(posicao)
+                map.tag = recentralizarEm
             }
             map.invalidate()
         },
@@ -157,6 +159,26 @@ private fun temPermissaoSegundoPlano(context: Context): Boolean {
     ) == PackageManager.PERMISSION_GRANTED
 }
 
+/** Abre as coordenadas no app de mapas padrão; se não houver, abre no OSM web. */
+private fun abrirNoMapaExterno(
+    context: Context,
+    latitude: Double,
+    longitude: Double,
+    titulo: String
+) {
+    val rotulo = Uri.encode(titulo)
+    val geoUri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude($rotulo)")
+    val aberto = runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, geoUri))
+    }.isSuccess
+    if (!aberto) {
+        val webUri = Uri.parse(
+            "https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=16/$latitude/$longitude"
+        )
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+    }
+}
+
 @Composable
 fun TrackingScreen(meuNome: String) {
     val context = LocalContext.current
@@ -167,12 +189,12 @@ fun TrackingScreen(meuNome: String) {
     var parceiroUid by remember { mutableStateOf("") }
     var nomeParceiro by remember { mutableStateOf("") }
     var locParceiro by remember { mutableStateOf<LocalizacaoFire?>(null) }
-    var compartilhando by remember {
-        mutableStateOf(
-            context.getSharedPreferences(PREFS_RASTREIO, Context.MODE_PRIVATE)
-                .getBoolean(KEY_ATIVO, false)
-        )
+    var compartilhando by remember { mutableStateOf(RastreioPrefs.ativo(context)) }
+    var consentimentoAceito by remember {
+        mutableStateOf(RastreioPrefs.consentimentoAceito(context))
     }
+    var mostrarConsentimento by remember { mutableStateOf(false) }
+    var recentralizar by remember { mutableStateOf(0) }
     var permissaoSegundoPlanoOk by remember {
         mutableStateOf(temPermissaoSegundoPlano(context))
     }
@@ -227,15 +249,13 @@ fun TrackingScreen(meuNome: String) {
     fun iniciarRastreamento() {
         if (casalId.isEmpty()) return
         compartilhando = true
-        context.getSharedPreferences(PREFS_RASTREIO, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_ATIVO, true).apply()
+        RastreioPrefs.definirAtivo(context, true)
         LocationForegroundService.startService(context)
     }
 
     fun pararRastreamento() {
         compartilhando = false
-        context.getSharedPreferences(PREFS_RASTREIO, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_ATIVO, false).apply()
+        RastreioPrefs.definirAtivo(context, false)
         LocationForegroundService.stopService(context)
         scope.launch {
             withContext(Dispatchers.IO) {
@@ -282,11 +302,7 @@ fun TrackingScreen(meuNome: String) {
         }
     }
 
-    fun alternarCompartilhamento(ativar: Boolean) {
-        if (!ativar) {
-            pararRastreamento()
-            return
-        }
+    fun prosseguirAtivacao() {
         if (temPermissaoLocalizacao(context)) {
             iniciarRastreamento()
             solicitarSegundoPlano()
@@ -300,6 +316,18 @@ fun TrackingScreen(meuNome: String) {
             }
             permissaoLocalizacao.launch(permissoes.toTypedArray())
         }
+    }
+
+    fun alternarCompartilhamento(ativar: Boolean) {
+        if (!ativar) {
+            pararRastreamento()
+            return
+        }
+        if (!consentimentoAceito) {
+            mostrarConsentimento = true
+            return
+        }
+        prosseguirAtivacao()
     }
 
     val formatoHora = remember { SimpleDateFormat("HH:mm", Locale("pt", "BR")) }
@@ -436,9 +464,9 @@ fun TrackingScreen(meuNome: String) {
             } else {
                 val posicao = LatLng(loc.latitude, loc.longitude)
                 val tituloMapa = if (nomeParceiro.isNotBlank()) nomeParceiro else "Seu amor"
-                key(posicao.latitude, posicao.longitude) {
-                    if (USAR_GOOGLE_MAPS) {
-                        // ---------- Google Maps (inativo: exige chave/billing) ----------
+                if (USAR_GOOGLE_MAPS) {
+                    // ---------- Google Maps (inativo: exige chave/billing) ----------
+                    key(posicao.latitude, posicao.longitude) {
                         val cameraPositionState = rememberCameraPositionState {
                             position = CameraPosition.fromLatLngZoom(posicao, 15f)
                         }
@@ -454,27 +482,72 @@ fun TrackingScreen(meuNome: String) {
                                 title = tituloMapa
                             )
                         }
-                    } else {
-                        // ---------- OpenStreetMap via osmdroid (ativo, sem chave) ----------
-                        OsmMapaLocalizacao(
-                            latitude = loc.latitude,
-                            longitude = loc.longitude,
-                            titulo = tituloMapa,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(260.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                        )
                     }
+                } else {
+                    // ---------- OpenStreetMap via osmdroid (ativo, sem chave) ----------
+                    OsmMapaLocalizacao(
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        titulo = tituloMapa,
+                        recentralizarEm = recentralizar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PastelPillButton(
+                        text = "Centralizar",
+                        containerColor = CardSurfaceMuted,
+                        contentColor = TextPrimary,
+                        borderColor = CardBorder,
+                        height = 42.dp,
+                        modifier = Modifier.weight(1f),
+                        onClick = { recentralizar++ }
+                    )
+                    PastelPillButton(
+                        text = "Abrir no mapa",
+                        containerColor = LavenderSoft,
+                        contentColor = LavenderAccent,
+                        borderColor = LavenderBorder,
+                        height = 42.dp,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            abrirNoMapaExterno(context, loc.latitude, loc.longitude, tituloMapa)
+                        }
+                    )
+                }
+
+                val desatualizada = loc.timestamp > 0L &&
+                    (agora - loc.timestamp) > 5 * 60_000L
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Atualizado às ${formatoHora.format(Date(loc.timestamp))} • ${Agenda.tempoRelativo(agora, loc.timestamp)}",
                     fontSize = 11.sp,
-                    color = TextMuted,
+                    color = if (desatualizada) MonossilabicoAccent else TextMuted,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
                 )
+                if (desatualizada) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PastelBadgePill(
+                            text = "⚠️ Pode estar desatualizada",
+                            bgColor = ButterSoft,
+                            borderColor = ButterBorder,
+                            textColor = MonossilabicoAccent
+                        )
+                    }
+                }
             }
         }
 
@@ -490,5 +563,44 @@ fun TrackingScreen(meuNome: String) {
         )
 
         Spacer(modifier = Modifier.height(4.dp))
+    }
+
+    if (mostrarConsentimento) {
+        AlertDialog(
+            onDismissRequest = { mostrarConsentimento = false },
+            containerColor = CardSurface,
+            shape = RoundedCornerShape(26.dp),
+            title = {
+                Text(
+                    text = "Compartilhar localização?",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Com o rastreio ativo, seu amor vê sua localização no mapa " +
+                        "enquanto o compartilhamento estiver ligado. O app mostra uma " +
+                        "notificação permanente e continua atualizando com a tela fechada. " +
+                        "Você pode desligar quando quiser — e o rastreio para ao desparear.",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarConsentimento = false
+                    RastreioPrefs.aceitarConsentimento(context)
+                    consentimentoAceito = true
+                    prosseguirAtivacao()
+                }) {
+                    Text("Concordo e ativar", color = CoralPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarConsentimento = false }) {
+                    Text("Agora não", color = TextSecondary)
+                }
+            }
+        )
     }
 }

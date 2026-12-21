@@ -30,7 +30,8 @@ object StatusRepository {
                 estado = estado,
                 nota = nota,
                 atualizadoEm = System.currentTimeMillis(),
-                uid = uid
+                uid = uid,
+                casalId = casalId
             ))
             .await()
     }
@@ -40,11 +41,15 @@ object StatusRepository {
         // no Firestore (ex.: ".../usuarios/"), que derrubava o widget.
         if (casalId.isBlank() || uid.isBlank()) return null
         val hoje = chaveDia()
-        val doc = db().collection("statusHoje")
-            .document("${casalId}_$hoje")
-            .collection("usuarios")
-            .document(uid)
-            .get().await()
+        // Documentos antigos (sem `casalId`) podem ser negados pelas regras;
+        // nesse caso tratamos como "sem status" em vez de derrubar o worker.
+        val doc = runCatching {
+            db().collection("statusHoje")
+                .document("${casalId}_$hoje")
+                .collection("usuarios")
+                .document(uid)
+                .get().await()
+        }.getOrNull() ?: return null
 
         if (!doc.exists()) return null
 
@@ -53,7 +58,8 @@ object StatusRepository {
             estado = data["estado"] as? String ?: "",
             nota = data["nota"] as? String ?: "",
             atualizadoEm = data["atualizadoEm"] as? Long ?: 0L,
-            uid = uid
+            uid = uid,
+            casalId = casalId
         )
     }
 
@@ -78,7 +84,13 @@ object StatusRepository {
                 val estado = doc.getString("estado") ?: ""
                 val nota = doc.getString("nota") ?: ""
                 val stamp = doc.getLong("atualizadoEm") ?: 0L
-                val fire = StatusDiaFire(estado, nota, stamp, doc.id)
+                val fire = StatusDiaFire(
+                    estado = estado,
+                    nota = nota,
+                    atualizadoEm = stamp,
+                    uid = doc.id,
+                    casalId = casalId
+                )
 
                 when (doc.id) {
                     meuUid -> meu = fire

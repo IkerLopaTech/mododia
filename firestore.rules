@@ -1,0 +1,168 @@
+rules_version = '2';
+
+// Regras do Firestore do Modo do Dia.
+// Princípio: cada casal só enxerga os próprios dados; o pareamento é feito
+// pelo código (o documento `casais/{casalId}` pode ser lido por ID, mas nunca
+// listado, para impedir enumeração de códigos).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function casalValido(casalId) {
+      return casalId is string && casalId.matches('^casal_[A-Za-z0-9]{6}$');
+    }
+
+    function casalData(casalId) {
+      return get(/databases/$(database)/documents/casais/$(casalId)).data;
+    }
+
+    // Verdadeiro quando o usuário autenticado é usuarioA ou usuarioB do casal.
+    function isMember(casalId) {
+      return signedIn()
+        && casalValido(casalId)
+        && (
+          casalData(casalId).get('usuarioA', '') == request.auth.uid
+          || casalData(casalId).get('usuarioB', '') == request.auth.uid
+        );
+    }
+
+    // statusHoje/{casalId_yyyy-MM-dd}/usuarios/{uid}
+    // O casal é extraído do próprio ID do documento pai ("casal_ABC123_2026-12-21").
+    function casalIdDaChave(chave) {
+      return chave.matches('^casal_[A-Za-z0-9]{6}_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        ? chave.split('_')[0] + '_' + chave.split('_')[1]
+        : '';
+    }
+
+    // ---------------------------------------------------------------------
+    // usuarios/{uid}
+    // O próprio usuário lê/escreve seu perfil. O parceiro pode ler o perfil
+    // (nome/estilo) porque faz parte do mesmo casal.
+    // ---------------------------------------------------------------------
+    match /usuarios/{uid} {
+      allow get: if signedIn() && (
+        request.auth.uid == uid
+        || isMember(resource.data.get('casalId', ''))
+        || resource.data.get('parceiroUid', '') == request.auth.uid
+      );
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 40
+        && request.resource.data.casalId is string
+        && casalValido(request.resource.data.casalId);
+
+      allow update: if signedIn() && (
+        // O dono pode atualizar o próprio perfil (nome, estilo, fcmToken...).
+        request.auth.uid == uid
+        // O parceiro pode apenas gravar o próprio uid em `parceiroUid`
+        // (feito ao entrar com o código).
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['parceiroUid'])
+          && request.resource.data.parceiroUid == request.auth.uid
+          && isMember(resource.data.get('casalId', ''))
+        )
+      );
+
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // casais/{casalId}
+    // Leitura por ID é necessária para entrar com o código. Listagem é
+    // proibida para que ninguém descubra códigos de outros casais.
+    // ---------------------------------------------------------------------
+    match /casais/{casalId} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && casalValido(casalId)
+        && casalId == 'casal_' + request.resource.data.codigo
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.size() == 6
+        && request.resource.data.codigo.matches('^[A-Za-z0-9]{6}$')
+        && request.resource.data.usuarioA == request.auth.uid
+        && request.resource.data.usuarioB == '';
+
+      allow update: if signedIn() && (
+        // Membros podem atualizar o vínculo (ex.: trocar/limpar parceiro).
+        resource.data.get('usuarioA', '') == request.auth.uid
+        || resource.data.get('usuarioB', '') == request.auth.uid
+        // Quem entra com o código só pode preencher `usuarioB` (vazio ou já
+        // sendo o próprio usuário, caso de reentrar no mesmo casal).
+        || (
+          (resource.data.get('usuarioB', '') == ''
+            || resource.data.get('usuarioB', '') == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usuarioB'])
+          && request.resource.data.usuarioB == request.auth.uid
+        )
+      );
+
+      allow delete: if false;
+
+      // -------------------------------------------------------------------
+      // casais/{casalId}/tarefas/{tarefaId}
+      // -------------------------------------------------------------------
+      match /tarefas/{tarefaId} {
+        allow read, write: if isMember(casalId);
+      }
+
+      // -------------------------------------------------------------------
+      // casais/{casalId}/localizacao/{uid}
+      // Cada um escreve apenas a própria localização; ambos leem.
+      // -------------------------------------------------------------------
+      match /localizacao/{uid} {
+        allow read: if isMember(casalId);
+
+        allow create, update: if signedIn()
+          && uid == request.auth.uid
+          && isMember(casalId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.compartilhando is bool
+          && (
+            // Desligar o compartilhamento pode gravar só uid + compartilhando.
+            request.resource.data.compartilhando == false
+            // Ligado: exige coordenadas e timestamp válidos.
+            || (
+              request.resource.data.latitude is number
+              && request.resource.data.latitude >= -90
+              && request.resource.data.latitude <= 90
+              && request.resource.data.longitude is number
+              && request.resource.data.longitude >= -180
+              && request.resource.data.longitude <= 180
+              && request.resource.data.timestamp is number
+            )
+          );
+
+        allow delete: if signedIn() && uid == request.auth.uid;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // statusHoje/{casalId_yyyy-MM-dd}/usuarios/{uid}
+    // Leitura (inclusive a query em tempo real da Home) e escrita liberadas
+    // apenas para membros do casal dono da chave.
+    // ---------------------------------------------------------------------
+    match /statusHoje/{chave}/usuarios/{uid} {
+      allow read: if isMember(casalIdDaChave(chave));
+
+      allow create, update: if signedIn()
+        && uid == request.auth.uid
+        && isMember(casalIdDaChave(chave))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado in ['NAO_SILABICO', 'MONOSSILABICO', 'TAGARELA']
+        && request.resource.data.nota is string
+        && request.resource.data.nota.size() <= 200
+        && request.resource.data.atualizadoEm is number;
+
+      allow delete: if false;
+    }
+  }
+}

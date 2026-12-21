@@ -27,10 +27,10 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
 
 ### Dados e autenticação
 - **Firebase Authentication** com login anônimo (`signInAnonymously`).
-- **Cloud Firestore** como banco compartilhado do casal:
+- **Cloud Firestore** como banco compartilhado do casal (protegido por `firestore.rules`):
   - `usuarios/{uid}` — perfil, casal e parceiro.
-  - `casais/{casalId}` — vínculo dos dois usuários e código.
-  - `casais/{casalId}/status/{uid}` — humor e recado do dia.
+  - `casais/{casalId}` — vínculo dos dois usuários e código (leitura só por ID; listagem proibida).
+  - `statusHoje/{casalId}_{yyyy-MM-dd}/usuarios/{uid}` — humor e recado do dia.
   - `casais/{casalId}/tarefas/{id}` — tarefas do casal.
   - `casais/{casalId}/localizacao/{uid}` — última localização compartilhada.
 - **DataStore Preferences** para persistência local (`casalId`, nome, preferências e caches).
@@ -46,7 +46,8 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
 
 ### Mapas
 - **osmdroid** (OpenStreetMap) — mapa ativo, sem API key, com tiles `MAPNIK`, marcador, atribuição OSM e ciclo de vida do `MapView`.
-- **Google Maps** — implementação mantida no código, porém **inativa** (flag `USAR_GOOGLE_MAPS = false` em `TrackingScreen.kt`), pois exige chave/billing. Para reativar: configure `com.google.android.geo.API_KEY` no `AndroidManifest.xml` e mude a flag para `true`.
+- **Google Maps** — implementação mantida no código, porém **inativa** (flag `USAR_GOOGLE_MAPS = false` em `TrackingScreen.kt`), pois exige chave/billing. Para reativar: configure a chave (veja abaixo), mude a flag para `true` e faça um build novo.
+- **Chave do Google Maps** — não fica no repositório. O `AndroidManifest.xml` usa o placeholder `${MAPS_API_KEY}`, preenchido pelo Gradle a partir de `local.properties` (`MAPS_API_KEY=...`), da propriedade Gradle `-PMAPS_API_KEY=...` ou da variável de ambiente `MAPS_API_KEY`. Sem chave, o app compila normalmente (osmdroid continua ativo).
 
 ### Permissões
 - `INTERNET`, `POST_NOTIFICATIONS`
@@ -93,7 +94,10 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    S["Switch de compartilhamento"] --> P{"Permissões concedidas?"}
+    S["Switch de compartilhamento"] --> C{"Consentimento aceito?"}
+    C -- "Não" --> D["Dialog de consentimento"]
+    D -- "Concordo" --> P
+    C -- "Sim" --> P{"Permissões concedidas?"}
     P -- "Não" --> R["Solicita localização<br/>notificações e segundo plano"]
     R --> P
     P -- "Sim" --> SV["LocationForegroundService"]
@@ -101,6 +105,7 @@ flowchart TD
     GPS --> FS[("casais/{casalId}/localizacao/{uid}")]
     FS --> LS["Snapshot listener do parceiro"]
     LS --> M["Mapa osmdroid<br/>com marcador"]
+    SW["Desparear ou desligar o switch"] --> STOP["Para o serviço, limpa o estado<br/>e marca compartilhando=false"]
 ```
 
 ## 📂 Estrutura do projeto
@@ -114,6 +119,7 @@ app/src/main/java/com/modododia/app/
 │   ├── StatusRepository.kt      # Humor do dia
 │   ├── TarefaRepository.kt      # Tarefas e recorrência
 │   ├── LocalizacaoRepository.kt # Localização no Firestore
+│   ├── RastreioPrefs.kt         # Estado local do rastreio e consentimento
 │   └── PreferenciasRepository.kt
 ├── monitor/MonitorParceiro.kt   # Checagem de novidades do parceiro
 ├── push/                        # FCM e notificações
@@ -140,11 +146,34 @@ cd mododia
 
 O APK é gerado em `app/build/outputs/apk/debug/app-debug.apk`.
 
+Para rodar os testes unitários (e o build completo, como no CI):
+
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
 Para instalar em um dispositivo/emulador conectado:
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Publicar as regras do Firestore
+
+As regras ficam em `firestore.rules` e a configuração em `firebase.json` / `.firebaserc` (projeto `modo-do-dia`). Com o Firebase CLI autenticado (`firebase login`):
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+As regras liberam:
+- leitura por ID de `casais/{casalId}` para entrar com o código (listagem proibida);
+- leitura/escrita de tarefas, localização e status apenas para `usuarioA`/`usuarioB` do casal;
+- cada usuário só grava a própria localização, o próprio status e o próprio perfil (o parceiro só pode preencher `parceiroUid` com o próprio uid).
+
+### Integração contínua
+
+O workflow `.github/workflows/ci.yml` roda `./gradlew assembleDebug testDebugUnitTest` em pushes para `master` e em pull requests.
 
 ## 📱 Como usar
 
@@ -159,9 +188,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## 🔐 Privacidade e segurança
 
 - O login é anônimo: nenhum e-mail ou senha é solicitado.
-- A localização é opcional e só é enviada enquanto o switch estiver ativo.
-- Recomenda-se configurar as **regras do Firestore** para permitir leitura/escrita apenas aos membros do casal (`usuarioA`/`usuarioB`).
-- O `google-services.json` contém identificadores públicos do projeto Firebase; não inclua chaves privadas ou keystores no repositório.
+- A localização é opcional: na primeira ativação o app pede consentimento explícito, mantém uma notificação permanente enquanto rastreia e pode ser desligada a qualquer momento.
+- Ao **desparear**, o rastreio é interrompido, o serviço em primeiro plano é encerrado, o consentimento é limpo e o parceiro é avisado de que a localização não está mais sendo compartilhada.
+- O mapa avisa quando a última localização tem mais de 5 minutos ("pode estar desatualizada").
+- As **regras do Firestore** (`firestore.rules`) restringem o acesso aos membros do casal; publique-as com `firebase deploy --only firestore:rules`. O código de pareamento é gerado com `SecureRandom` e sua unicidade é confirmada no Firestore antes de criar o casal.
+- A chave do Google Maps fica fora do repositório (veja “Mapas”). O `google-services.json` contém identificadores públicos do projeto Firebase; não inclua chaves privadas ou keystores no repositório.
+- `graphify-out/` (grafo gerado localmente) está no `.gitignore`.
 
 ## 🤝 Contribuição
 

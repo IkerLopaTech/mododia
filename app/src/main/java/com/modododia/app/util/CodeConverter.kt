@@ -3,23 +3,22 @@ package com.modododia.app.util
 import java.security.SecureRandom
 
 object CodeConverter {
-    private val counter = java.util.concurrent.atomic.AtomicInteger(0)
     private val base64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".toCharArray()
 
+    /**
+     * Gera um código aleatório de [length] caracteres (A-Z, 0-9).
+     *
+     * Antes os 3 últimos caracteres eram sequenciais, o que fazia instalações
+     * diferentes gerarem o mesmo código. Agora todos os caracteres são
+     * aleatórios; a unicidade é confirmada no Firestore em `criarCasal`.
+     */
     fun generateCode(length: Int = 6): String {
-        val sb = StringBuilder()
+        require(length in 4..12) { "O código deve ter entre 4 e 12 caracteres." }
         val random = SecureRandom()
-
-        // Primeiros 3 caracteres aleatórios
-        for (i in 0 until 3) {
-            val randomIndex = random.nextInt(base64Chars.size)
-            sb.append(base64Chars[randomIndex])
+        return buildString(length) {
+            repeat(length) {
+                append(base64Chars[random.nextInt(base64Chars.size)])
+            }
         }
-
-        // Últimos 3 caracteres sequenciais para evitar duplicatas
-        val sequencial = counter.incrementAndGet() % 900 + 100
-        sb.append(sequencial.toString().take(3))
-
-        return sb.toString()
     }
 }

@@ -1,6 +1,7 @@
 package com.modododia.app.data
 
 import android.content.Context
+import android.content.Intent
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -10,6 +11,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.modododia.app.service.LocationForegroundService
 import com.modododia.app.util.CodeConverter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
@@ -42,10 +44,26 @@ object CasalRepository {
         estilo: EstiloAvatar = EstiloAvatar.MULHER
     ): String {
         val uid = garantirLogin(context)
-        val code = CodeConverter.generateCode()
-        val casalId = "casal_$code"
+        val firestore = db()
 
-        db().collection("usuarios").document(uid).set(
+        // Gera um código de 6 caracteres e confirma que ele ainda não existe.
+        // Sem essa checagem, dois casais poderiam sobrescrever o mesmo documento.
+        var code = ""
+        var casalId = ""
+        for (tentativa in 0 until 8) {
+            val candidato = CodeConverter.generateCode()
+            val id = "casal_$candidato"
+            if (!firestore.collection("casais").document(id).get().await().exists()) {
+                code = candidato
+                casalId = id
+                break
+            }
+        }
+        check(code.isNotEmpty()) {
+            "Não foi possível gerar um código de casal único. Tente novamente."
+        }
+
+        firestore.collection("usuarios").document(uid).set(
             mapOf(
                 "uid" to uid,
                 "casalId" to casalId,
@@ -56,7 +74,7 @@ object CasalRepository {
             )
         ).await()
 
-        db().collection("casais").document(casalId).set(
+        firestore.collection("casais").document(casalId).set(
             mapOf(
                 "codigo" to code,
                 "usuarioA" to uid,
@@ -84,25 +102,13 @@ object CasalRepository {
         val cleanCode = codigo.filter { it.isLetterOrDigit() }
         if (cleanCode.length != 6) return false
 
-        // 1. Tenta buscar pelo ID exato (casal_ABC123)
+        // O código é o ID do documento (`casal_ABC123`). Buscamos apenas por ID:
+        // as regras do Firestore proíbem listar a coleção `casais` para impedir
+        // que alguém descubra códigos de outros casais.
         var snapshot = db().collection("casais").document("casal_$cleanCode").get().await()
-
-        // 2. Se não achou, tenta buscar pelo ID em maiúsculas
         if (!snapshot.exists()) {
             snapshot = db().collection("casais").document("casal_${cleanCode.uppercase()}").get().await()
         }
-
-        // 3. Se ainda não achou, faz uma busca pelo campo "codigo" (independente do ID do documento)
-        if (!snapshot.exists()) {
-            val query = db().collection("casais")
-                .whereEqualTo("codigo", cleanCode.uppercase())
-                .limit(1)
-                .get().await()
-            if (!query.isEmpty) {
-                snapshot = query.documents[0]
-            }
-        }
-
         if (!snapshot.exists()) return false
 
         val casalId = snapshot.id
@@ -160,6 +166,20 @@ object CasalRepository {
     }
 
     suspend fun limparPareamento(context: Context) {
+        val casalId = obterCasalId(context)
+        val uid = auth().currentUser?.uid
+
+        // Privacidade: ao desparear, para o rastreio e avisa o parceiro que a
+        // localização não está mais sendo compartilhada.
+        RastreioPrefs.definirAtivo(context, false)
+        runCatching {
+            context.stopService(Intent(context, LocationForegroundService::class.java))
+        }
+        if (casalId != null && uid != null) {
+            runCatching { LocalizacaoRepository.marcarCompartilhando(casalId, uid, false) }
+        }
+        RastreioPrefs.limpar(context)
+
         context.dataStore.edit { it.clear() }
         PreferenciasRepository.limparCacheParceiro(context)
         PreferenciasRepository.limparVisto(context)

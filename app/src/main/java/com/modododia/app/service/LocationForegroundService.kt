@@ -22,6 +22,7 @@ import com.modododia.app.MainActivity
 import com.modododia.app.R
 import com.modododia.app.data.CasalRepository
 import com.modododia.app.data.LocalizacaoRepository
+import com.modododia.app.data.RastreioPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +46,7 @@ class LocationForegroundService : Service() {
                 val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
                 
                 scope.launch {
+                    if (!RastreioPrefs.ativo(applicationContext)) return@launch
                     val casalId = CasalRepository.obterCasalId(applicationContext) ?: return@launch
                     LocalizacaoRepository.salvarLocalizacao(
                         casalId = casalId,
@@ -63,6 +65,13 @@ class LocationForegroundService : Service() {
         android.util.Log.i("LocationService", "onStartCommand action=$action")
         if (action == ACTION_STOP) {
             stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        // Se o sistema reiniciar o serviço depois de o usuário ter desligado o
+        // rastreio (ou despareado), não volta a compartilhar localização.
+        if (!RastreioPrefs.ativo(applicationContext)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -133,6 +142,7 @@ class LocationForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         fusedLocationClient.removeLocationUpdates(locationCallback)
         job.cancel()
     }
@@ -156,10 +166,9 @@ class LocationForegroundService : Service() {
         }
 
         fun stopService(context: Context) {
-            val intent = Intent(context, LocationForegroundService::class.java).apply {
-                action = ACTION_STOP
-            }
-            context.startService(intent)
+            // stopService() funciona também com o app em segundo plano; iniciar
+            // o serviço só para enviar ACTION_STOP poderia lançar exceção.
+            context.stopService(Intent(context, LocationForegroundService::class.java))
         }
     }
 }

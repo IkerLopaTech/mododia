@@ -21,7 +21,8 @@ data class StatusDiaFire(
     val estado: String = "",          // NAO_SILABICO | MONOSSILABICO | TAGARELA
     val nota: String = "",
     val atualizadoEm: Long = 0L,
-    val uid: String = ""
+    val uid: String = "",
+    val casalId: String = ""          // usado pelas regras do Firestore
 )
 
 data class TarefaFire(

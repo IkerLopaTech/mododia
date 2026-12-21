@@ -71,6 +71,14 @@ Thumbs.db
 
 # Firebase
 /firebase-debug.log
+/.firebase/
+/functions/node_modules/
+
+# Graphify (grafo gerado localmente)
+/graphify-out/
+
+# Sessão do compilador Kotlin/Gradle
+/.kotlin/
 
 # Log files
 *.log
