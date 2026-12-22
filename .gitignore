@@ -11,7 +11,6 @@
 /*/build/
 !**/build.gradle
 !**/build.gradle.kts
-/gradle.properties
 
 # Keystore files
 /*.jks
@@ -25,7 +24,6 @@
 
 # Eclipse
 /.metadata
-*.properties
 /.classpath
 /.project
 /.settings/
@@ -87,9 +85,6 @@ Thumbs.db
 .env
 .env.local
 *.env.local
-
-# Kotlin
-*.kts
 
 # IntelliJ/REPL
 *.repl
