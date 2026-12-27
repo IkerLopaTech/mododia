@@ -44,6 +44,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.modododia.app.EstadoDia
 import com.modododia.app.ModoDoDiaApp
+import com.modododia.app.alarme.AlarmeService
 import com.modododia.app.data.AlarmeRepository
 import com.modododia.app.data.CacheParceiro
 import com.modododia.app.data.CasalRepository
@@ -115,6 +116,7 @@ fun HomeScreen(
     DisposableEffect(uid) {
         if (uid.isEmpty()) return@DisposableEffect onDispose {}
         var perfilListener: com.google.firebase.firestore.ListenerRegistration? = null
+        var alarmeListener: com.google.firebase.firestore.ListenerRegistration? = null
         val job = scope.launch {
             estilo = PreferenciasRepository.obterEstilo(context)
             val cid = CasalRepository.obterCasalId(context) ?: return@launch
@@ -124,6 +126,14 @@ fun HomeScreen(
             val perfil = CasalRepository.obterPerfilParceiro(parceiroUid)
             nomeParceiro = perfil.nome
             estiloParceiro = perfil.estilo
+
+            // Escuta alarmes não processados do parceiro em tempo real.
+            alarmeListener = AlarmeRepository.observarAlarmesNaoProcessados(cid, uid) { alarme ->
+                scope.launch {
+                    AlarmeService.tocar(context, alarme.deNome)
+                    runCatching { AlarmeRepository.marcarAlarmeProcessado(cid, alarme.id) }
+                }
+            }
 
             perfilListener = CasalRepository.observarPerfilParceiro(parceiroUid) { atualizado ->
                 nomeParceiro = atualizado.nome
@@ -199,6 +209,7 @@ fun HomeScreen(
         onDispose {
             job.cancel()
             perfilListener?.remove()
+            alarmeListener?.remove()
         }
     }
 

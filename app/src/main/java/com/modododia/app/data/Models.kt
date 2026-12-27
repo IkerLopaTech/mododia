@@ -67,9 +67,11 @@ data class LocalizacaoFire(
 )
 
 data class AlarmeFire(
+    val id: String = "",
     val casalId: String = "",
     val deUid: String = "",
     val deNome: String = "",
     val criadoEm: Long = 0L,
-    val tipo: String = "ACORDA"
+    val tipo: String = "ACORDA",
+    val processado: Boolean = false
 )

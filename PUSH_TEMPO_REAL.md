@@ -35,8 +35,8 @@ que envie o FCM. As funções já estão prontas em `functions/`:
 | `enviarAlarme` | criação em `casais/{id}/alarmes` | manda push de alta prioridade para o par; o app toca `acorda_monark.mp3` em loop com “Já acordei” |
 
 O app já está 100% pronto para receber (serviço FCM, canal, permissão e toque
-para abrir). O **alarme remoto** também depende dessa função publicada para
-chegar com o app fechado. Basta ativar o Blaze e publicar:
+para abrir). O **alarme remoto não depende** dessa função: ele é tratado pelo cliente
+(WorkManager + listener em tempo real), então funciona no plano Spark.
 
 ```bash
 cd ~/Área\ de\ trabalho/ModoDoDia/functions

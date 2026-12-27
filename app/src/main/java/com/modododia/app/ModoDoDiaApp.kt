@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Bundle
 import com.modododia.app.push.Notificacoes
 import com.modododia.app.widget.WidgetRefreshWorker
+import com.modododia.app.worker.AlarmeWorker
 import org.osmdroid.config.Configuration
 
 class ModoDoDiaApp : Application() {
@@ -21,6 +22,7 @@ class ModoDoDiaApp : Application() {
 
         Notificacoes.criarCanal(this)
         WidgetRefreshWorker.agendar(this)
+        AlarmeWorker.agendar(this)
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var atividadesAbertas = 0

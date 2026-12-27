@@ -43,7 +43,7 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
 - **WorkManager** (`WidgetRefreshWorker`) — verificação periódica a cada 15 minutos para atualizar o widget e notificar novidades, mesmo sem push.
 - **Firebase Cloud Messaging** (`ModoDoDiaMessagingService`) — push para status, tarefas e alarme remoto quando o app está fechado.
 - **Alarme remoto** (`AlarmeService` + `AlarmeActivity`) — foreground service do tipo `mediaPlayback` que toca `res/raw/acorda_monark.mp3` em loop com `AudioAttributes.USAGE_ALARM`, vibração, wake lock e notificação de categoria alarme com tela cheia e ação “Já acordei”.
-- **Cloud Functions** (`functions/`) — `notificarMudancaStatus`, `notificarNovaTarefa` e `enviarAlarme`.
+- **Alarme remoto (sem Cloud Functions)** — `AlarmeRepository`, `AlarmeWorker` (WorkManager) e listener em tempo real no Firestore.
 - **Foreground Service** (`LocationForegroundService`) com notificação persistente e tipo `location`.
 - **FusedLocationProviderClient** (`play-services-location`) — atualizações a cada 30 s (mínimo 15 s) com prioridade balanceada.
 - **MonitorParceiro** — compara o que já foi visto (`VistoParceiro`, `TarefasVistas`) para notificar apenas novidades e evitar duplicatas.
@@ -180,18 +180,17 @@ As regras liberam:
 - leitura/escrita de tarefas, localização e status apenas para `usuarioA`/`usuarioB` do casal;
 - cada usuário só grava a própria localização, o próprio status, o próprio alarme (`deUid == auth.uid`) e o próprio perfil (o parceiro só pode preencher `parceiroUid` com o próprio uid).
 
-### Publicar as Cloud Functions
+### Alarme remoto (sem plano Blaze)
 
-As funções em `functions/` (`notificarMudancaStatus`, `notificarNovaTarefa` e `enviarAlarme`) exigem o plano **Blaze** no Firebase (o plano Spark não permite deploys de Functions). Com o Firebase CLI autenticado:
+O alarme remoto **não usa Cloud Functions**. O remetente grava o documento em
+`casais/{casalId}/alarmes/{id}` e o app do parceiro:
 
-```bash
-cd functions
-npm install
-cd ..
-firebase deploy --only functions --project modo-do-dia
-```
+- quando está aberto, escuta em tempo real (Firestore `addSnapshotListener`) e toca na hora;
+- quando está fechado/bloqueado, um `AlarmeWorker` (WorkManager, a cada 15 min) consulta
+  a subcoleção e toca o áudio localmente, marcando o alarme como processado.
 
-Sem as funções publicadas, o alarme remoto não chega ao celular do par (o push é disparado pela função `enviarAlarme`).
+Atraso máximo: até 15 minutos (e pode atrasar mais em restrições severas de bateria/Doze).
+Nenhuma Cloud Function é necessária, então funciona no plano gratuito Spark.
 
 ### Integração contínua
 

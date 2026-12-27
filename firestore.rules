@@ -146,8 +146,8 @@ service cloud.firestore {
 
       // -------------------------------------------------------------------
       // casais/{casalId}/alarmes/{alarmeId}
-      // Um membro cria um alarme para o par; a Cloud Function envia o push
-      // e o app do par toca o áudio mesmo bloqueado/app fechado.
+      // Sem Cloud Functions: o cliente do parceiro consulta periodicamente
+      // (WorkManager) e marca o alarme como processado ao tocar.
       // -------------------------------------------------------------------
       match /alarmes/{alarmeId} {
         allow read: if isMember(casalId);
@@ -159,9 +159,16 @@ service cloud.firestore {
           && request.resource.data.deNome is string
           && request.resource.data.deNome.size() <= 40
           && request.resource.data.tipo == 'ACORDA'
-          && request.resource.data.criadoEm is number;
+          && request.resource.data.criadoEm is number
+          && request.resource.data.processado == false;
 
-        allow update, delete: if false;
+        // Só o parceiro pode marcar como processado, alterando apenas esse campo.
+        allow update: if signedIn()
+          && isMember(casalId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['processado'])
+          && request.resource.data.processado == true;
+
+        allow delete: if false;
       }
     }
 
