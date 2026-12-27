@@ -40,13 +40,12 @@ object AlarmeRepository {
             .document(casalId)
             .collection("alarmes")
             .whereEqualTo("processado", false)
-            .orderBy("criadoEm", Query.Direction.DESCENDING)
             .get()
             .await()
         return snap.documents.mapNotNull { doc ->
             val dados = doc.toObject(AlarmeFire::class.java) ?: return@mapNotNull null
             dados.copy(id = doc.id)
-        }
+        }.sortedByDescending { it.criadoEm }
     }
 
     /** Marca um alarme como processado para não tocar novamente. */

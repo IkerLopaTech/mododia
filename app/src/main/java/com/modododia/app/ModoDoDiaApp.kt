@@ -22,7 +22,7 @@ class ModoDoDiaApp : Application() {
 
         Notificacoes.criarCanal(this)
         WidgetRefreshWorker.agendar(this)
-        AlarmeWorker.agendar(this)
+        runCatching { AlarmeWorker.agendar(this) }
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var atividadesAbertas = 0

@@ -80,16 +80,12 @@ class AlarmeService : Service() {
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
-            val mp = MediaPlayer.create(
-                this,
-                R.raw.acorda_monark,
-                atributos,
-                AudioManager.AUDIO_SESSION_ID_GENERATE
-            )
+            val mp = MediaPlayer.create(this, R.raw.acorda_monark)
             if (mp == null) {
                 android.util.Log.w("AlarmeService", "Não foi possível carregar o áudio do alarme")
-                return
+                return@runCatching
             }
+            mp.setAudioAttributes(atributos)
             mp.isLooping = true
             mp.start()
             mediaPlayer = mp
