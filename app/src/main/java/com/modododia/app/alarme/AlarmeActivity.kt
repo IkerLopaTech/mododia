@@ -78,11 +78,7 @@ class AlarmeActivity : ComponentActivity() {
                 TelaAlarme(
                     deNome = deNome,
                     onAcordei = {
-                        startService(
-                            Intent(this@AlarmeActivity, AlarmeService::class.java).apply {
-                                action = AlarmeService.ACTION_PARAR
-                            }
-                        )
+                        AlarmeService.parar(this@AlarmeActivity)
                         finish()
                     }
                 )

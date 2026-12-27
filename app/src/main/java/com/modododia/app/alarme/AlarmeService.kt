@@ -45,7 +45,7 @@ class AlarmeService : Service() {
         when (intent?.action) {
             ACTION_TOCAR -> iniciarOuAtualizar(intent.getStringExtra(EXTRA_DE_NOME).orEmpty())
             ACTION_PARAR -> pararTudo()
-            else -> pararTudo()
+            null -> pararTudo()
         }
         return START_NOT_STICKY
     }
@@ -194,6 +194,20 @@ class AlarmeService : Service() {
                 putExtra(EXTRA_DE_NOME, deNome)
             }
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        /**
+         * Para o alarme de forma robusta: tenta enviar ACTION_PARAR via startService
+         * e, se o serviço não estiver rodando, chama stopService diretamente.
+         */
+        fun parar(context: Context) {
+            val intentParar = Intent(context, AlarmeService::class.java).apply {
+                action = ACTION_PARAR
+            }
+            // Tenta entregar o intent de parada (funciona se o serviço estiver rodando)
+            runCatching { ContextCompat.startForegroundService(context, intentParar) }
+            // Garante que o serviço seja encerrado mesmo se o intent não for entregue
+            runCatching { context.stopService(Intent(context, AlarmeService::class.java)) }
         }
     }
 }

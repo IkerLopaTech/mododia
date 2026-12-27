@@ -73,12 +73,13 @@ object Notificacoes {
             abrir,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val pararIntent = Intent(context, AlarmeService::class.java).apply {
+            action = AlarmeService.ACTION_PARAR
+        }
         val parar = PendingIntent.getService(
             context,
             ID_ALARME + 1,
-            Intent(context, AlarmeService::class.java).apply {
-                action = AlarmeService.ACTION_PARAR
-            },
+            pararIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
