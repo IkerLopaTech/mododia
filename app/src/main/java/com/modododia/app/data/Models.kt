@@ -65,3 +65,11 @@ data class LocalizacaoFire(
     val timestamp: Long = 0L,
     val compartilhando: Boolean = true
 )
+
+data class AlarmeFire(
+    val casalId: String = "",
+    val deUid: String = "",
+    val deNome: String = "",
+    val criadoEm: Long = 0L,
+    val tipo: String = "ACORDA"
+)

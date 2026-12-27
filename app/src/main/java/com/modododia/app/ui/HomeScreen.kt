@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
@@ -43,6 +44,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.modododia.app.EstadoDia
 import com.modododia.app.ModoDoDiaApp
+import com.modododia.app.data.AlarmeRepository
 import com.modododia.app.data.CacheParceiro
 import com.modododia.app.data.CasalRepository
 import com.modododia.app.data.EstiloAvatar
@@ -53,6 +55,7 @@ import com.modododia.app.data.TarefaFire
 import com.modododia.app.data.TarefaRepository
 import com.modododia.app.data.VistoParceiro
 import com.modododia.app.monitor.MonitorParceiro
+import com.modododia.app.ui.components.ModalAlarme
 import com.modododia.app.ui.components.ModalNovaTarefa
 import com.modododia.app.ui.components.MoodCardOption
 import com.modododia.app.ui.components.PastelBadgePill
@@ -73,6 +76,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val NOTA_MAX = 40
+private const val INTERVALO_ALARME_MS = 10_000L
 private val RECADOS_RAPIDOS = listOf(
     "Em reunião",
     "Estudando",
@@ -101,6 +105,9 @@ fun HomeScreen(
     var tarefas by remember { mutableStateOf<List<TarefaFire>>(emptyList()) }
     var estilo by remember { mutableStateOf(EstiloAvatar.MULHER) }
     var mostrarModal by remember { mutableStateOf(false) }
+    var mostrarModalAlarme by remember { mutableStateOf(false) }
+    var enviandoAlarme by remember { mutableStateOf(false) }
+    var ultimoAlarmeEm by remember { mutableStateOf(0L) }
     var agora by remember { mutableStateOf(System.currentTimeMillis()) }
     val formatoDia = remember { SimpleDateFormat("EEE, d 'de' MMM", Locale("pt", "BR")) }
 
@@ -274,6 +281,8 @@ fun HomeScreen(
     }
 
     val proximaTarefa = Agenda.proximaTarefa(tarefas, agora)
+    val nomeParceiroExibicao = nomeParceiro.trim().ifBlank { "seu par" }
+    val rotuloAlarme = if (nomeParceiro.isNotBlank()) "Acordar $nomeParceiro" else "Acordar parceiro"
 
     Column(
         modifier = Modifier
@@ -340,6 +349,25 @@ fun HomeScreen(
             agora = agora
         )
 
+        // ================= 2.1 ALARME REMOTO =================
+        PastelPillButton(
+            text = rotuloAlarme,
+            onClick = { mostrarModalAlarme = true },
+            enabled = casalId.isNotEmpty() && !enviandoAlarme,
+            containerColor = ButterSoft,
+            contentColor = TextPrimary,
+            borderColor = ButterBorder,
+            height = 50.dp,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Alarm,
+                    contentDescription = null,
+                    tint = MonossilabicoAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        )
+
         // ================= 3. SELETOR DO MEU HUMOR =================
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -393,7 +421,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Recadinho para seu amor 💌",
+                    text = "Recadinho para $nomeParceiroExibicao 💌",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
@@ -499,6 +527,54 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(6.dp))
     }
 
+    // ================= MODAL ALARME REMOTO =================
+    if (mostrarModalAlarme) {
+        ModalAlarme(
+            nomeParceiro = nomeParceiro,
+            enviando = enviandoAlarme,
+            onDismiss = { if (!enviandoAlarme) mostrarModalAlarme = false },
+            onConfirmar = {
+                if (!enviandoAlarme) {
+                    val agoraMs = System.currentTimeMillis()
+                    if (agoraMs - ultimoAlarmeEm < INTERVALO_ALARME_MS) {
+                        Toast.makeText(
+                            context,
+                            "Calma! Espere alguns segundos para chamar de novo.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        enviandoAlarme = true
+                        scope.launch {
+                            val ok = runCatching {
+                                AlarmeRepository.enviarAlarme(casalId, uid, meuNome)
+                            }.getOrDefault(false)
+                            enviandoAlarme = false
+                            if (ok) {
+                                ultimoAlarmeEm = System.currentTimeMillis()
+                                mostrarModalAlarme = false
+                                Toast.makeText(
+                                    context,
+                                    if (nomeParceiro.isNotBlank()) {
+                                        "Chamando $nomeParceiro... ⏰"
+                                    } else {
+                                        "Alarme enviado ⏰"
+                                    },
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Não foi possível enviar o alarme. Tente de novo.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                }
+            }
+        )
+    }
+
     // ================= MODAL NOVA TAREFA =================
     if (mostrarModal) {
         ModalNovaTarefa(
@@ -539,7 +615,7 @@ private fun CartaoParceiro(
     estilo: EstiloAvatar,
     agora: Long
 ) {
-    val exibicaoNome = if (nome.isNotBlank()) nome else "Seu amor"
+    val exibicaoNome = if (nome.isNotBlank()) nome else "Seu par"
     val estado = status?.estado?.toEstadoDia()
     val palette = moodPalette(estado)
     val bgAnimado by animateColorAsState(targetValue = palette.bg, label = "parceiroBg")

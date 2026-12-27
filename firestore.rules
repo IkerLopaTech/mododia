@@ -143,6 +143,26 @@ service cloud.firestore {
 
         allow delete: if signedIn() && uid == request.auth.uid;
       }
+
+      // -------------------------------------------------------------------
+      // casais/{casalId}/alarmes/{alarmeId}
+      // Um membro cria um alarme para o par; a Cloud Function envia o push
+      // e o app do par toca o áudio mesmo bloqueado/app fechado.
+      // -------------------------------------------------------------------
+      match /alarmes/{alarmeId} {
+        allow read: if isMember(casalId);
+
+        allow create: if signedIn()
+          && isMember(casalId)
+          && request.resource.data.casalId == casalId
+          && request.resource.data.deUid == request.auth.uid
+          && request.resource.data.deNome is string
+          && request.resource.data.deNome.size() <= 40
+          && request.resource.data.tipo == 'ACORDA'
+          && request.resource.data.criadoEm is number;
+
+        allow update, delete: if false;
+      }
     }
 
     // ---------------------------------------------------------------------

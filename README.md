@@ -1,10 +1,10 @@
 # Modo do Dia 💞
 
-Aplicativo Android para casais acompanharem o humor, as tarefas e a localização um do outro em tempo real, com visual pastel, widget de tela inicial e notificações.
+Aplicativo Android para casais acompanharem o humor, as tarefas e a localização um do outro em tempo real, com visual pastel, widget de tela inicial, notificações e alarme remoto para acordar o par.
 
 ## 📖 Descrição
 
-O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir daí, cada uma pode compartilhar como está o dia (Não silábico, Monossilábico ou Tagarela), criar tarefas para o casal e, opcionalmente, compartilhar sua localização em tempo real. Os dados ficam no Firebase (Firestore + Authentication + Cloud Messaging) e o app funciona sem servidor próprio.
+O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir daí, cada uma pode compartilhar como está o dia (Não silábico, Monossilábico ou Tagarela), criar tarefas para o casal, chamar o par com um alarme remoto e, opcionalmente, compartilhar sua localização em tempo real. Os dados ficam no Firebase (Firestore + Authentication + Cloud Messaging) e o app funciona sem servidor próprio.
 
 ## ✨ Funcionalidades
 
@@ -12,7 +12,8 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
 - **Status do dia** — humor em três níveis + recado livre, com reset automático a cada novo dia.
 - **Tarefas do casal** — criação, atribuição (`ambos`, `usuarioA`, `usuarioB`), recorrência (diária/semanal/mensal) e conclusão.
 - **Recados rápidos** — chips de “em reunião”, “estudando”, “trânsito”, “sono”.
-- **Notificações** — humor e novas tarefas do parceiro, com textos personalizados pelo perfil (menino/menina).
+- **Notificações** — humor e novas tarefas do parceiro, com textos personalizados pelo perfil (menino/menina) e usando o nome do parceiro.
+- **Alarme remoto** — botão **“Acordar [nome do par]”** na aba Hoje: grava `casais/{casalId}/alarmes/{id}`, a Cloud Function envia um push FCM de alta prioridade e o celular do par toca `acorda_monark.mp3` em loop (com vibração e tela cheia) mesmo com o app fechado ou bloqueado. O alarme para pelo botão **“Já acordei”** na notificação/tela cheia, ao descartar a notificação ou sozinho após 5 minutos.
 - **Widget Glance** — mostra o status mais recente do parceiro na tela inicial.
 - **Rastreio em tempo real** — mapa OpenStreetMap (osmdroid) com a localização do parceiro, switch de consentimento e serviço em primeiro plano para continuar rastreando com o app fechado.
 - **Privacidade** — a localização só é compartilhada quando cada pessoa ativa o switch; o parceiro vê quando o compartilhamento é desligado.
@@ -33,13 +34,16 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
   - `statusHoje/{casalId}_{yyyy-MM-dd}/usuarios/{uid}` — humor e recado do dia.
   - `casais/{casalId}/tarefas/{id}` — tarefas do casal.
   - `casais/{casalId}/localizacao/{uid}` — última localização compartilhada.
+  - `casais/{casalId}/alarmes/{id}` — pedidos de alarme remoto (disparam o push de alta prioridade para o par).
 - **DataStore Preferences** para persistência local (`casalId`, nome, preferências e caches).
 - **Listeners em tempo real** (`addSnapshotListener`) para status, tarefas e localização enquanto o app está aberto.
 - **Repositórios** (`CasalRepository`, `StatusRepository`, `TarefaRepository`, `LocalizacaoRepository`, `PreferenciasRepository`) isolando o acesso ao Firestore/DataStore.
 
 ### Segundo plano
 - **WorkManager** (`WidgetRefreshWorker`) — verificação periódica a cada 15 minutos para atualizar o widget e notificar novidades, mesmo sem push.
-- **Firebase Cloud Messaging** (`ModoDoDiaMessagingService`) — push para status e tarefas quando o app está fechado.
+- **Firebase Cloud Messaging** (`ModoDoDiaMessagingService`) — push para status, tarefas e alarme remoto quando o app está fechado.
+- **Alarme remoto** (`AlarmeService` + `AlarmeActivity`) — foreground service do tipo `mediaPlayback` que toca `res/raw/acorda_monark.mp3` em loop com `AudioAttributes.USAGE_ALARM`, vibração, wake lock e notificação de categoria alarme com tela cheia e ação “Já acordei”.
+- **Cloud Functions** (`functions/`) — `notificarMudancaStatus`, `notificarNovaTarefa` e `enviarAlarme`.
 - **Foreground Service** (`LocationForegroundService`) com notificação persistente e tipo `location`.
 - **FusedLocationProviderClient** (`play-services-location`) — atualizações a cada 30 s (mínimo 15 s) com prioridade balanceada.
 - **MonitorParceiro** — compara o que já foi visto (`VistoParceiro`, `TarefasVistas`) para notificar apenas novidades e evitar duplicatas.
@@ -52,7 +56,8 @@ O **Modo do Dia** conecta duas pessoas por um código de pareamento. A partir da
 ### Permissões
 - `INTERNET`, `POST_NOTIFICATIONS`
 - `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`
-- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`
+- `VIBRATE`, `WAKE_LOCK`, `USE_FULL_SCREEN_INTENT`
 
 ## 🧭 Fluxograma do aplicativo
 
@@ -114,11 +119,15 @@ flowchart TD
 app/src/main/java/com/modododia/app/
 ├── MainActivity.kt              # Navegação e abas
 ├── ModoDoDiaApp.kt              # Application, canais e config do osmdroid
+├── alarme/
+│   ├── AlarmeService.kt         # Toca o áudio/vibração em loop e notificação "Já acordei"
+│   └── AlarmeActivity.kt        # Tela cheia do alarme sobre a tela bloqueada
 ├── data/
 │   ├── CasalRepository.kt       # Login, pareamento e perfis
 │   ├── StatusRepository.kt      # Humor do dia
 │   ├── TarefaRepository.kt      # Tarefas e recorrência
 │   ├── LocalizacaoRepository.kt # Localização no Firestore
+│   ├── AlarmeRepository.kt      # Cria o alarme remoto no Firestore
 │   ├── RastreioPrefs.kt         # Estado local do rastreio e consentimento
 │   └── PreferenciasRepository.kt
 ├── monitor/MonitorParceiro.kt   # Checagem de novidades do parceiro
@@ -169,7 +178,20 @@ firebase deploy --only firestore:rules
 As regras liberam:
 - leitura por ID de `casais/{casalId}` para entrar com o código (listagem proibida);
 - leitura/escrita de tarefas, localização e status apenas para `usuarioA`/`usuarioB` do casal;
-- cada usuário só grava a própria localização, o próprio status e o próprio perfil (o parceiro só pode preencher `parceiroUid` com o próprio uid).
+- cada usuário só grava a própria localização, o próprio status, o próprio alarme (`deUid == auth.uid`) e o próprio perfil (o parceiro só pode preencher `parceiroUid` com o próprio uid).
+
+### Publicar as Cloud Functions
+
+As funções em `functions/` (`notificarMudancaStatus`, `notificarNovaTarefa` e `enviarAlarme`) exigem o plano **Blaze** no Firebase (o plano Spark não permite deploys de Functions). Com o Firebase CLI autenticado:
+
+```bash
+cd functions
+npm install
+cd ..
+firebase deploy --only functions --project modo-do-dia
+```
+
+Sem as funções publicadas, o alarme remoto não chega ao celular do par (o push é disparado pela função `enviarAlarme`).
 
 ### Integração contínua
 
@@ -180,9 +202,9 @@ O workflow `.github/workflows/ci.yml` roda `./gradlew assembleDebug testDebugUni
 1. Abra o app e digite seu apelido.
 2. Escolha o perfil (menino ou menina).
 3. Crie um casal e compartilhe o código com seu par — ou entre com o código dele(a).
-4. Na aba **Hoje**, selecione seu humor e deixe um recado.
+4. Na aba **Hoje**, selecione seu humor, deixe um recado e use **“Acordar [nome do par]”** quando precisar chamar a atenção do parceiro (confirme no diálogo; o botão “Já acordei” para o alarme no celular dele).
 5. Na aba **Tarefas**, crie tarefas para vocês dois.
-6. Na aba **Rastreio**, ative o switch para compartilhar sua localização (o mapa mostra onde seu amor está).
+6. Na aba **Rastreio**, ative o switch para compartilhar sua localização (o mapa mostra onde seu par está).
 7. Na aba **Ajustes**, altere o perfil ou despareie.
 
 ## 🔐 Privacidade e segurança
@@ -192,6 +214,7 @@ O workflow `.github/workflows/ci.yml` roda `./gradlew assembleDebug testDebugUni
 - Ao **desparear**, o rastreio é interrompido, o serviço em primeiro plano é encerrado, o consentimento é limpo e o parceiro é avisado de que a localização não está mais sendo compartilhada.
 - O mapa avisa quando a última localização tem mais de 5 minutos ("pode estar desatualizada").
 - As **regras do Firestore** (`firestore.rules`) restringem o acesso aos membros do casal; publique-as com `firebase deploy --only firestore:rules`. O código de pareamento é gerado com `SecureRandom` e sua unicidade é confirmada no Firestore antes de criar o casal.
+- O **alarme remoto** só pode ser disparado por quem é membro do casal (`deUid == auth.uid`), tem intervalo mínimo de 10 s no app e anti-rajada na Cloud Function; o áudio toca no máximo por 5 minutos e pode ser interrompido a qualquer momento em “Já acordei”.
 - A chave do Google Maps fica fora do repositório (veja “Mapas”). O `google-services.json` contém identificadores públicos do projeto Firebase; não inclua chaves privadas ou keystores no repositório.
 - `graphify-out/` (grafo gerado localmente) está no `.gitignore`.
 

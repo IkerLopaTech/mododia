@@ -37,7 +37,7 @@ PRIMEIRA VEZ QUE ABRIR
 ------------------------------------------------------------
 - Insira seu nome
 - Toque "Criar um novo casal" → aparece um código de 6 dígitos
-- Dê esse código para sua namorada (ela faz o mesmo e digita)
+- Dê esse código para seu par (a outra pessoa faz o mesmo e digita)
 - Quando vocês dois entrarem no mesmo casal, o status
   aparece no widget e na tela um do outro em tempo real
 

@@ -6,6 +6,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.modododia.app.EstadoDia
+import com.modododia.app.alarme.AlarmeService
 import com.modododia.app.data.CacheParceiro
 import com.modododia.app.data.EstiloAvatar
 import com.modododia.app.data.PreferenciasRepository
@@ -83,6 +84,10 @@ class ModoDoDiaMessagingService : FirebaseMessagingService() {
                     estilo = estilo
                 )
                 escopo.launch { CoupleWidget.sincronizar(applicationContext) }
+            }
+            "alarme" -> {
+                // Alarme remoto: toca o áudio mesmo com o app fechado/bloqueado.
+                AlarmeService.tocar(applicationContext, dados["deNome"] ?: dados["nome"] ?: "")
             }
         }
     }

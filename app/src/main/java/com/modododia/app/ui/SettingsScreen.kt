@@ -176,7 +176,7 @@ fun SettingsScreen(
                 }
 
                 ItemPerfil(
-                    rotulo = "Seu amor (${estiloParceiro.rotulo})",
+                    rotulo = "${nomeParceiro.ifBlank { "Par" }} (${estiloParceiro.rotulo})",
                     nome = nomeParceiro.ifBlank { "Aguardando par" },
                     resId = avatarEstado(EstadoDia.TAGARELA, estiloParceiro),
                     bgColor = TagarelaBg,
@@ -197,7 +197,7 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Escolha se você é menina ou menino. Isso define como seu amor recebe seus humores, widget e notificações.",
+                text = "Escolha se você é menina ou menino. Isso define como ${nomeParceiro.ifBlank { "seu par" }} recebe seus humores, widget e notificações.",
                 fontSize = 12.sp,
                 color = TextSecondary
             )
@@ -294,7 +294,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Compartilhe esse código com seu amor para sincronizar o dia.",
+                text = "Compartilhe esse código com ${nomeParceiro.ifBlank { "seu par" }} para sincronizar o dia.",
                 fontSize = 11.sp,
                 color = TextSecondary
             )
@@ -355,7 +355,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = nomeParceiro.ifBlank { "Seu amor" },
+                                text = nomeParceiro.ifBlank { "Seu par" },
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -429,7 +429,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Avisar quando seu amor mudar de status",
+                    text = "Avisar quando ${nomeParceiro.ifBlank { "seu par" }} mudar de status",
                     fontSize = 13.sp,
                     color = TextPrimary,
                     modifier = Modifier.weight(1f)

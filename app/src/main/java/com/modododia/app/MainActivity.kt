@@ -393,7 +393,7 @@ fun TelaPareamento(
                     color = TextPrimary
                 )
                 Text(
-                    text = "Define como seu amor te vê",
+                    text = "Define como seu par te vê",
                     fontSize = 11.sp,
                     color = TextSecondary
                 )

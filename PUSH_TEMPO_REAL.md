@@ -12,7 +12,7 @@ O app acompanha o parceiro sozinho, sem precisar de Cloud Functions:
 
 Quando o humor **ou** a mensagem do parceiro mudam, chega uma notificação:
 
-> **Seu amor atualizou 💞**
+> **Ana atualizou 💞**
 > Monossilábico 💬 — “Vim te buscar às 20h”
 
 Regras para não incomodar:
@@ -32,9 +32,11 @@ que envie o FCM. As funções já estão prontas em `functions/`:
 |---|---|---|
 | `notificarMudancaStatus` | escrita em `statusHoje/...` | notifica o par + atualiza o widget dele |
 | `notificarNovaTarefa` | criação em `casais/{id}/tarefas` | notifica o par da nova tarefa |
+| `enviarAlarme` | criação em `casais/{id}/alarmes` | manda push de alta prioridade para o par; o app toca `acorda_monark.mp3` em loop com “Já acordei” |
 
 O app já está 100% pronto para receber (serviço FCM, canal, permissão e toque
-para abrir). Basta ativar o Blaze e publicar:
+para abrir). O **alarme remoto** também depende dessa função publicada para
+chegar com o app fechado. Basta ativar o Blaze e publicar:
 
 ```bash
 cd ~/Área\ de\ trabalho/ModoDoDia/functions

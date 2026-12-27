@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     
     <application
         android:name=".ModoDoDiaApp"
@@ -51,6 +55,19 @@
             android:name=".service.LocationForegroundService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Alarme remoto: toca o áudio em loop mesmo com o app fechado/bloqueado -->
+        <service
+            android:name=".alarme.AlarmeService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <activity
+            android:name=".alarme.AlarmeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.ModoDoDia" />
 
         <!-- Receiver do Widget -->
         <receiver

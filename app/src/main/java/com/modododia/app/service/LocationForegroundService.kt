@@ -34,6 +34,7 @@ class LocationForegroundService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + job)
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
+    private var nomeParceiro: String = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -76,6 +77,10 @@ class LocationForegroundService : Service() {
             return START_NOT_STICKY
         }
 
+        intent?.getStringExtra(EXTRA_NOME_PARCEIRO)?.trim()?.let { nome ->
+            if (nome.isNotEmpty()) nomeParceiro = nome
+        }
+
         startForegroundServiceWithNotification()
         startLocationUpdates()
         return START_STICKY
@@ -89,7 +94,7 @@ class LocationForegroundService : Service() {
                 "Rastreamento de Localização",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notificação ativa enquanto o rastreamento com seu amor estiver ligado."
+                description = "Notificação ativa enquanto o rastreamento de localização estiver ligado."
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -103,9 +108,10 @@ class LocationForegroundService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val nomeExibicao = nomeParceiro.ifBlank { "seu par" }
         val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Modo do Dia • Rastreio Ativo")
-            .setContentText("Compartilhando sua localização em tempo real com seu amor 💞")
+            .setContentText("Compartilhando sua localização em tempo real com $nomeExibicao 💞")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -151,12 +157,14 @@ class LocationForegroundService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 2001
+        private const val EXTRA_NOME_PARCEIRO = "nomeParceiro"
         const val ACTION_START = "ACTION_START_LOCATION"
         const val ACTION_STOP = "ACTION_STOP_LOCATION"
 
-        fun startService(context: Context) {
+        fun startService(context: Context, nomeParceiro: String = "") {
             val intent = Intent(context, LocationForegroundService::class.java).apply {
                 action = ACTION_START
+                putExtra(EXTRA_NOME_PARCEIRO, nomeParceiro)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

@@ -213,9 +213,9 @@ fun TrackingScreen(meuNome: String) {
     }
 
     // Se o rastreamento já estava ativo, garante que o serviço esteja rodando
-    LaunchedEffect(compartilhando, casalId) {
+    LaunchedEffect(compartilhando, casalId, nomeParceiro) {
         if (compartilhando && casalId.isNotEmpty() && temPermissaoLocalizacao(context)) {
-            LocationForegroundService.startService(context)
+            LocationForegroundService.startService(context, nomeParceiro)
         }
     }
 
@@ -250,7 +250,7 @@ fun TrackingScreen(meuNome: String) {
         if (casalId.isEmpty()) return
         compartilhando = true
         RastreioPrefs.definirAtivo(context, true)
-        LocationForegroundService.startService(context)
+        LocationForegroundService.startService(context, nomeParceiro)
     }
 
     fun pararRastreamento() {
@@ -330,6 +330,7 @@ fun TrackingScreen(meuNome: String) {
         prosseguirAtivacao()
     }
 
+    val nomeParceiroExibicao = nomeParceiro.trim().ifBlank { "seu par" }
     val formatoHora = remember { SimpleDateFormat("HH:mm", Locale("pt", "BR")) }
 
     Column(
@@ -389,7 +390,7 @@ fun TrackingScreen(meuNome: String) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (compartilhando) {
-                            "Ativo — seu amor pode ver onde você está"
+                            "Ativo — $nomeParceiroExibicao pode ver onde você está"
                         } else {
                             "Desativado — sua localização não é compartilhada"
                         },
@@ -436,7 +437,7 @@ fun TrackingScreen(meuNome: String) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (nomeParceiro.isNotBlank()) nomeParceiro else "Seu amor",
+                    text = if (nomeParceiro.isNotBlank()) nomeParceiro else "Seu par",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = TextPrimary
@@ -455,7 +456,7 @@ fun TrackingScreen(meuNome: String) {
                 )
             } else if (!loc.compartilhando) {
                 Text(
-                    text = "Seu amor desativou o compartilhamento de localização.",
+                    text = "$nomeParceiroExibicao desativou o compartilhamento de localização.",
                     fontSize = 14.sp,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -463,7 +464,7 @@ fun TrackingScreen(meuNome: String) {
                 )
             } else {
                 val posicao = LatLng(loc.latitude, loc.longitude)
-                val tituloMapa = if (nomeParceiro.isNotBlank()) nomeParceiro else "Seu amor"
+                val tituloMapa = if (nomeParceiro.isNotBlank()) nomeParceiro else "Seu par"
                 if (USAR_GOOGLE_MAPS) {
                     // ---------- Google Maps (inativo: exige chave/billing) ----------
                     key(posicao.latitude, posicao.longitude) {
@@ -579,7 +580,7 @@ fun TrackingScreen(meuNome: String) {
             },
             text = {
                 Text(
-                    text = "Com o rastreio ativo, seu amor vê sua localização no mapa " +
+                    text = "Com o rastreio ativo, $nomeParceiroExibicao vê sua localização no mapa " +
                         "enquanto o compartilhamento estiver ligado. O app mostra uma " +
                         "notificação permanente e continua atualizando com a tela fechada. " +
                         "Você pode desligar quando quiser — e o rastreio para ao desparear.",

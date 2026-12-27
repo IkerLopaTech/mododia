@@ -116,7 +116,7 @@ class CoupleWidget : GlanceAppWidget() {
         }
 
         val nota = cache?.nota ?: ""
-        val nomeParceiro = cache?.nome?.takeIf { it.isNotBlank() } ?: "Seu amor"
+        val nomeParceiro = cache?.nome?.takeIf { it.isNotBlank() } ?: "Seu par"
 
         provideContent {
             ConteudoWidget(
