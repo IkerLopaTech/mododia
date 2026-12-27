@@ -34,6 +34,7 @@ class AlarmeService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private val handler = Handler(Looper.getMainLooper())
     private val pararAutomaticamente = Runnable { pararTudo() }
+    @Volatile
     private var tocando = false
 
     override fun onCreate() {
@@ -83,7 +84,7 @@ class AlarmeService : Service() {
             val mp = MediaPlayer.create(this, R.raw.acorda_monark)
             if (mp == null) {
                 android.util.Log.w("AlarmeService", "Não foi possível carregar o áudio do alarme")
-                return@runCatching
+                return
             }
             mp.setAudioAttributes(atributos)
             mp.isLooping = true
@@ -148,22 +149,33 @@ class AlarmeService : Service() {
     }
 
     private fun pararTudo() {
+        foiParadoRecentemente = true
+        // 1. Cancela o timer de auto-parada
         handler.removeCallbacks(pararAutomaticamente)
+        // 2. Libera todos os recursos (áudio, vibração, wake lock, foco)
         liberarRecursos()
+        // 3. Remove a notificação e encerra o foreground service
         stopForeground(STOP_FOREGROUND_REMOVE)
+        // 4. Encerra o serviço
         stopSelf()
     }
 
     private fun liberarRecursos() {
         tocando = false
         ativo.value = false
-        runCatching { mediaPlayer?.stop() }
-        runCatching { mediaPlayer?.release() }
+        mediaPlayer?.let { mp ->
+            runCatching { mp.stop() }
+            runCatching { mp.release() }
+        }
         mediaPlayer = null
-        runCatching { vibrator?.cancel() }
+        vibrator?.let { vib ->
+            runCatching { vib.cancel() }
+        }
         vibrator = null
         abandonarFocoAudio()
-        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock?.let { wl ->
+            if (wl.isHeld) runCatching { wl.release() }
+        }
         wakeLock = null
     }
 
@@ -180,11 +192,17 @@ class AlarmeService : Service() {
         const val ACTION_PARAR = "com.modododia.app.action.PARAR_ALARME"
         const val EXTRA_DE_NOME = "deNome"
         private const val DURACAO_MAXIMA_MS = 5 * 60 * 1000L
+        @Volatile
+        var foiParadoRecentemente = false
 
         /** True enquanto o alarme está tocando (a tela cheia observa para se fechar). */
         val ativo = MutableStateFlow(false)
 
         fun tocar(context: Context, deNome: String) {
+            if (foiParadoRecentemente) {
+                foiParadoRecentemente = false
+                return
+            }
             val intent = Intent(context, AlarmeService::class.java).apply {
                 action = ACTION_TOCAR
                 putExtra(EXTRA_DE_NOME, deNome)
@@ -193,17 +211,21 @@ class AlarmeService : Service() {
         }
 
         /**
-         * Para o alarme de forma robusta: tenta enviar ACTION_PARAR via startService
-         * e, se o serviço não estiver rodando, chama stopService diretamente.
+         * Para o alarme de forma robusta:
+         * 1. Envia ACTION_PARAR via startService
+         * 2. Chama stopService diretamente como fallback
          */
         fun parar(context: Context) {
+            foiParadoRecentemente = true
             val intentParar = Intent(context, AlarmeService::class.java).apply {
                 action = ACTION_PARAR
             }
-            // Tenta entregar o intent de parada (funciona se o serviço estiver rodando)
-            runCatching { ContextCompat.startForegroundService(context, intentParar) }
-            // Garante que o serviço seja encerrado mesmo se o intent não for entregue
+            runCatching { context.startService(intentParar) }
             runCatching { context.stopService(Intent(context, AlarmeService::class.java)) }
+            // Reset the flag after a delay to allow future alarms
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                foiParadoRecentemente = false
+            }, 5000)
         }
     }
 }

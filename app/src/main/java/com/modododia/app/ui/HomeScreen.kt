@@ -131,6 +131,7 @@ fun HomeScreen(
             alarmeListener = AlarmeRepository.observarAlarmesNaoProcessados(cid, uid) { alarme ->
                 scope.launch {
                     AlarmeService.tocar(context, alarme.deNome)
+                    AlarmeRepository.marcarAlarmeTocado(alarme.id)
                     runCatching { AlarmeRepository.marcarAlarmeProcessado(cid, alarme.id) }
                 }
             }

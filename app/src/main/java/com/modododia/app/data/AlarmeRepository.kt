@@ -14,6 +14,8 @@ import kotlinx.coroutines.tasks.await
  */
 object AlarmeRepository {
 
+    private val alarmesJaTocados = mutableSetOf<String>()
+
     private fun db() = FirebaseFirestore.getInstance()
 
     suspend fun enviarAlarme(casalId: String, deUid: String, deNome: String): Boolean {
@@ -44,7 +46,9 @@ object AlarmeRepository {
             .await()
         return snap.documents.mapNotNull { doc ->
             val dados = doc.toObject(AlarmeFire::class.java) ?: return@mapNotNull null
-            dados.copy(id = doc.id)
+            val alarme = dados.copy(id = doc.id)
+            if (alarme.id in alarmesJaTocados) return@mapNotNull null
+            alarme
         }.sortedByDescending { it.criadoEm }
     }
 
@@ -56,6 +60,11 @@ object AlarmeRepository {
             .document(alarmeId)
             .update("processado", true)
             .await()
+    }
+
+    /** Marca um alarme como já tocado localmente para evitar re-disparo. */
+    fun marcarAlarmeTocado(alarmeId: String) {
+        alarmesJaTocados.add(alarmeId)
     }
 
     /**
@@ -80,6 +89,9 @@ object AlarmeRepository {
                     val alarme = dados.copy(id = doc.document.id)
                     // Só reage a alarmes criados pelo parceiro, não por si mesmo.
                     if (alarme.deUid == meuUid) continue
+                    // Evita re-disparar alarmes que já foram tocados/parados.
+                    if (alarme.id in alarmesJaTocados) continue
+                    alarmesJaTocados.add(alarme.id)
                     onNovoAlarme(alarme)
                 }
             }

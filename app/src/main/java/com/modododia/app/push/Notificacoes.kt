@@ -75,6 +75,7 @@ object Notificacoes {
         )
         val pararIntent = Intent(context, AlarmeService::class.java).apply {
             action = AlarmeService.ACTION_PARAR
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val parar = PendingIntent.getService(
             context,

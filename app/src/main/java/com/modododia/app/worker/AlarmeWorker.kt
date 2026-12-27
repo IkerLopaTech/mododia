@@ -47,7 +47,8 @@ class AlarmeWorker(context: Context, params: WorkerParameters) :
         // Inicia o serviço de primeiro plano para tocar o áudio mesmo com app fechado.
         AlarmeService.tocar(applicationContext, maisRecente.deNome)
 
-        // Marca como processado para não disparar novamente no próximo ciclo.
+        // Marca como tocado localmente e processado no Firestore.
+        AlarmeRepository.marcarAlarmeTocado(maisRecente.id)
         runCatching {
             AlarmeRepository.marcarAlarmeProcessado(casalId, maisRecente.id)
         }

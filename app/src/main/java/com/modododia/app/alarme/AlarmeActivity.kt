@@ -79,7 +79,7 @@ class AlarmeActivity : ComponentActivity() {
                     deNome = deNome,
                     onAcordei = {
                         AlarmeService.parar(this@AlarmeActivity)
-                        finish()
+                        finishAffinity()
                     }
                 )
             }
