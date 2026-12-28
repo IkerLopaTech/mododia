@@ -44,7 +44,6 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.modododia.app.EstadoDia
 import com.modododia.app.ModoDoDiaApp
-import com.modododia.app.alarme.AlarmeForegroundService
 import com.modododia.app.alarme.AlarmeService
 import com.modododia.app.data.AlarmeRepository
 import com.modododia.app.data.CacheParceiro
@@ -137,8 +136,6 @@ fun HomeScreen(
                 }
             }
 
-            // Inicia o foreground service para escutar alarmes em segundo plano (plano Spark).
-            AlarmeForegroundService.iniciar(context, cid, uid)
 
             perfilListener = CasalRepository.observarPerfilParceiro(parceiroUid) { atualizado ->
                 nomeParceiro = atualizado.nome
@@ -215,7 +212,6 @@ fun HomeScreen(
             job.cancel()
             perfilListener?.remove()
             alarmeListener?.remove()
-            AlarmeForegroundService.parar(context)
         }
     }
 
