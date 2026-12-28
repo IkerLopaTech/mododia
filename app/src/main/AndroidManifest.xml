@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     
     <application
         android:name=".ModoDoDiaApp"
@@ -69,6 +70,11 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.ModoDoDia" />
+
+        <!-- Receiver do Despertador Agendado nativo do Android -->
+        <receiver
+            android:name=".alarme.DespertadorReceiver"
+            android:exported="false" />
 
         <!-- Receiver do Widget -->
         <receiver

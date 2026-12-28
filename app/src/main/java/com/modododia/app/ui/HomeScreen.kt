@@ -45,6 +45,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.modododia.app.EstadoDia
 import com.modododia.app.ModoDoDiaApp
 import com.modododia.app.alarme.AlarmeService
+import com.modododia.app.alarme.DespertadorReceiver
 import com.modododia.app.data.AlarmeRepository
 import com.modododia.app.data.CacheParceiro
 import com.modododia.app.data.CasalRepository
@@ -77,7 +78,6 @@ import java.util.Date
 import java.util.Locale
 
 private const val NOTA_MAX = 40
-private const val INTERVALO_ALARME_MS = 10_000L
 private val RECADOS_RAPIDOS = listOf(
     "Em reunião",
     "Estudando",
@@ -108,7 +108,6 @@ fun HomeScreen(
     var mostrarModal by remember { mutableStateOf(false) }
     var mostrarModalAlarme by remember { mutableStateOf(false) }
     var enviandoAlarme by remember { mutableStateOf(false) }
-    var ultimoAlarmeEm by remember { mutableStateOf(0L) }
     var agora by remember { mutableStateOf(System.currentTimeMillis()) }
     val formatoDia = remember { SimpleDateFormat("EEE, d 'de' MMM", Locale("pt", "BR")) }
 
@@ -127,12 +126,17 @@ fun HomeScreen(
             nomeParceiro = perfil.nome
             estiloParceiro = perfil.estilo
 
-            // Escuta alarmes não processados do parceiro em tempo real.
-            alarmeListener = AlarmeRepository.observarAlarmesNaoProcessados(cid, uid) { alarme ->
+            // Escuta alarmes não processados do parceiro em tempo real e agenda o despertador nativo.
+            alarmeListener = AlarmeRepository.observarAlarmesNaoProcessados(context, cid, uid) { alarme ->
                 scope.launch {
-                    AlarmeService.tocar(context, alarme.deNome)
-                    AlarmeRepository.marcarAlarmeTocado(alarme.id)
-                    runCatching { AlarmeRepository.marcarAlarmeProcessado(cid, alarme.id) }
+                    DespertadorReceiver.agendar(
+                        context = context,
+                        triggerAtMillis = alarme.dataHoraMillis,
+                        deNome = alarme.deNome,
+                        casalId = cid,
+                        alarmeId = alarme.id
+                    )
+                    AlarmeRepository.marcarAlarmeAgendado(context, alarme.id)
                 }
             }
 
@@ -295,7 +299,7 @@ fun HomeScreen(
 
     val proximaTarefa = Agenda.proximaTarefa(tarefas, agora)
     val nomeParceiroExibicao = nomeParceiro.trim().ifBlank { "seu par" }
-    val rotuloAlarme = if (nomeParceiro.isNotBlank()) "Acordar $nomeParceiro" else "Acordar parceiro"
+    val rotuloAlarme = if (nomeParceiro.isNotBlank()) "Despertar $nomeParceiro" else "Despertar parceiro"
 
     Column(
         modifier = Modifier
@@ -546,41 +550,51 @@ fun HomeScreen(
             nomeParceiro = nomeParceiro,
             enviando = enviandoAlarme,
             onDismiss = { if (!enviandoAlarme) mostrarModalAlarme = false },
-            onConfirmar = {
+            onConfirmar = { hora, minuto ->
                 if (!enviandoAlarme) {
-                    val agoraMs = System.currentTimeMillis()
-                    if (agoraMs - ultimoAlarmeEm < INTERVALO_ALARME_MS) {
-                        Toast.makeText(
-                            context,
-                            "Calma! Espere alguns segundos para chamar de novo.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        enviandoAlarme = true
-                        scope.launch {
-                            val ok = runCatching {
-                                AlarmeRepository.enviarAlarme(casalId, uid, meuNome)
-                            }.getOrDefault(false)
-                            enviandoAlarme = false
-                            if (ok) {
-                                ultimoAlarmeEm = System.currentTimeMillis()
-                                mostrarModalAlarme = false
-                                Toast.makeText(
-                                    context,
-                                    if (nomeParceiro.isNotBlank()) {
-                                        "Chamando $nomeParceiro... ⏰"
-                                    } else {
-                                        "Alarme enviado ⏰"
-                                    },
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "Não foi possível enviar o alarme. Tente de novo.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
+                    enviandoAlarme = true
+                    scope.launch {
+                        // Calcula o millis do horário escolhido para hoje ou amanhã
+                        val cal = java.util.Calendar.getInstance().apply {
+                            set(java.util.Calendar.HOUR_OF_DAY, hora)
+                            set(java.util.Calendar.MINUTE, minuto)
+                            set(java.util.Calendar.SECOND, 0)
+                            set(java.util.Calendar.MILLISECOND, 0)
+                        }
+                        if (cal.timeInMillis <= System.currentTimeMillis()) {
+                            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                        }
+                        val millis = cal.timeInMillis
+
+                        val ok = runCatching {
+                            AlarmeRepository.agendarAlarme(
+                                casalId = casalId,
+                                deUid = uid,
+                                deNome = meuNome,
+                                dataHoraMillis = millis,
+                                hora = hora,
+                                minuto = minuto
+                            )
+                        }.getOrDefault(false)
+                        enviandoAlarme = false
+                        if (ok) {
+                            mostrarModalAlarme = false
+                            val formatoH = String.format(java.util.Locale("pt", "BR"), "%02d:%02d", hora, minuto)
+                            Toast.makeText(
+                                context,
+                                if (nomeParceiro.isNotBlank()) {
+                                    "Despertador para $nomeParceiro agendado para as $formatoH ⏰"
+                                } else {
+                                    "Despertador agendado para as $formatoH ⏰"
+                                },
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Não foi possível agendar o despertador. Tente de novo.",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }

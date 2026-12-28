@@ -146,8 +146,8 @@ service cloud.firestore {
 
       // -------------------------------------------------------------------
       // casais/{casalId}/alarmes/{alarmeId}
-      // Sem Cloud Functions: o cliente do parceiro consulta periodicamente
-      // (WorkManager) e marca o alarme como processado ao tocar.
+      // Despertador remoto (plano Spark): o remetente grava o horário e o
+      // app do parceiro agenda um alarme nativo (AlarmManager.setAlarmClock).
       // -------------------------------------------------------------------
       match /alarmes/{alarmeId} {
         allow read: if isMember(casalId);
@@ -160,6 +160,12 @@ service cloud.firestore {
           && request.resource.data.deNome.size() <= 40
           && request.resource.data.tipo == 'ACORDA'
           && request.resource.data.criadoEm is number
+          && request.resource.data.dataHoraMillis is number
+          && request.resource.data.dataHoraMillis > 0
+          && request.resource.data.hora is number
+          && request.resource.data.hora >= 0 && request.resource.data.hora <= 23
+          && request.resource.data.minuto is number
+          && request.resource.data.minuto >= 0 && request.resource.data.minuto <= 59
           && request.resource.data.processado == false;
 
         // Só o parceiro pode marcar como processado, alterando apenas esse campo.

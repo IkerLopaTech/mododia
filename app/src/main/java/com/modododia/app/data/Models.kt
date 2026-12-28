@@ -73,5 +73,9 @@ data class AlarmeFire(
     val deNome: String = "",
     val criadoEm: Long = 0L,
     val tipo: String = "ACORDA",
-    val processado: Boolean = false
+    val processado: Boolean = false,
+    /** Timestamp exato em que o despertador deve tocar. */
+    val dataHoraMillis: Long = 0L,
+    val hora: Int = 7,
+    val minuto: Int = 0
 )
